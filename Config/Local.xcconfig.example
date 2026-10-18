@@ -1,0 +1,6 @@
+// Copy this file to Config/Local.xcconfig and fill in both values. Local.xcconfig is never committed.
+//
+// PRODUCT_BUNDLE_IDENTIFIER: any name nobody else uses, e.g. com.yourname.venus
+// DEVELOPMENT_TEAM: your 10-character team ID (Xcode > Settings > Accounts > your Personal Team)
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.venus
+DEVELOPMENT_TEAM = ABCDE12345

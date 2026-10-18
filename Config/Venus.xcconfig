@@ -1,0 +1,5 @@
+// Shared build settings. Your own values go in Config/Local.xcconfig (not committed): see Local.xcconfig.example.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.venus
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
