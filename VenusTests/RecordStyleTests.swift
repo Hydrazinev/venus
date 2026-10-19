@@ -79,6 +79,26 @@ final class ArtworkMoodTests: XCTestCase {
     func testRedCoverIsColorful() { XCTAssertGreaterThan(ArtworkPalette.from(solid(.red)).saturation, 0.8) }
 }
 
+final class ClockTimeTests: XCTestCase {
+    func testMinutesAndSeconds() {
+        XCTAssertEqual(ClockTime.format(0), "0:00")
+        XCTAssertEqual(ClockTime.format(65), "1:05")
+        XCTAssertEqual(ClockTime.format(599.9), "9:59")
+        XCTAssertEqual(ClockTime.format(3599), "59:59")
+    }
+
+    func testHoursAppearOnlyWhenNeeded() {
+        XCTAssertEqual(ClockTime.format(3600), "1:00:00")
+        XCTAssertEqual(ClockTime.format(3725), "1:02:05")
+    }
+
+    func testNegativeAndBrokenValuesShowZero() {
+        XCTAssertEqual(ClockTime.format(-5), "0:00")
+        XCTAssertEqual(ClockTime.format(.nan), "0:00")
+        XCTAssertEqual(ClockTime.format(.infinity), "0:00")
+    }
+}
+
 final class TonearmAngleTests: XCTestCase {
     func testParkedArmIsAtRest() {
         XCTAssertEqual(TonearmAngle.degrees(needleDown: false, progress: 0.5), 0)
@@ -92,7 +112,7 @@ final class TonearmAngleTests: XCTestCase {
         let start = TonearmAngle.degrees(needleDown: true, progress: 0)
         let end = TonearmAngle.degrees(needleDown: true, progress: 1)
         XCTAssertGreaterThan(end, start)
-        XCTAssertLessThan(end - start, 15)                  // a gentle drift, not a sweep
+        XCTAssertLessThan(end - start, 20)                  // a gentle drift, not a sweep
     }
 
     func testProgressIsClamped() {

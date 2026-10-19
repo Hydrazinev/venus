@@ -21,7 +21,7 @@ final class DemoPlayer: PlayerSource {
     init() {
         nowPlaying = NowPlaying(title: UserDefaults.standard.string(forKey: "demoTitle") ?? "Midnight Drive",
                                 artist: UserDefaults.standard.string(forKey: "demoArtist") ?? "Demo Artist & Friends",
-                                artworkURL: nil, position: 60, duration: 200, isPlaying: UserDefaults.standard.bool(forKey: "demoPlaying"))
+                                artworkURL: nil, position: UserDefaults.standard.object(forKey: "demoPosition") as? Double ?? 60, duration: 200, isPlaying: UserDefaults.standard.bool(forKey: "demoPlaying"))
     }
 
     func send(_ command: PlaybackCommand) {

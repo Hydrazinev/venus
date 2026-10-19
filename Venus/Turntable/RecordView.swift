@@ -1,13 +1,18 @@
 import SwiftUI
 
 /// The vinyl: body, marble or splatter texture, grooves, label. Only the disc rotates; the light
-/// sheen stays put, as it does on a real record under a lamp.
+/// sheen stays put, as it does on a real record under a lamp. Put a finger on it and turn it by hand:
+/// the record stops under the finger and follows it, and the turns are reported so the song can move.
 struct RecordView: View {
     let title: String
     let artist: String
     let style: RecordStyle
     let isSpinning: Bool
+    var onRollStart: () -> Void = {}
+    var onRoll: (Double) -> Void = { _ in }         // degrees turned since the last touch (clockwise positive)
+    var onRollEnd: () -> Void = {}
     @State private var clock = SpinClock()
+    @State private var lastTouch: CGPoint?
 
     var body: some View {
         GeometryReader { geo in
@@ -20,8 +25,34 @@ struct RecordView: View {
             }
             .frame(width: d, height: d)
             .shadow(color: .black.opacity(0.4), radius: 26, y: 16)
+            .contentShape(Circle())
+            // Takes priority over the screen's swipe, so turning the record never changes the song.
+            .highPriorityGesture(roll(center: CGPoint(x: d / 2, y: d / 2)))
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func roll(center: CGPoint) -> some Gesture {
+        DragGesture(minimumDistance: 3)
+            .onChanged { value in
+                // A finger right on the centre hole would swing the record wildly from tiny movements.
+                let fromCentre = hypot(value.location.x - center.x, value.location.y - center.y)
+                if lastTouch != nil, fromCentre < center.x * 0.12 { return }
+                if let previous = lastTouch {
+                    let delta = AngleDelta.between(previous: previous, current: value.location, center: center)
+                    clock.nudge(delta)
+                    onRoll(delta)
+                } else {
+                    clock.holding = true               // the record stops under the finger
+                    onRollStart()
+                }
+                lastTouch = value.location
+            }
+            .onEnded { _ in
+                lastTouch = nil
+                clock.holding = false                  // and spins up again from where it was left
+                onRollEnd()
+            }
     }
 
     // MARK: Disc

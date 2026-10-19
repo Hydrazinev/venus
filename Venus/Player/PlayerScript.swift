@@ -56,6 +56,8 @@ enum PlayerScript {
         const payload = {
           hasBar: !!bar,
           path: location.pathname,
+          videoId: new URLSearchParams(location.search).get('v'),
+          listId: new URLSearchParams(location.search).get('list'),
           signInVisible: !!document.querySelector('a[href*="accounts.google.com/ServiceLogin"]'),
           title: txt(q('.title')),
           byline: txt(q('.byline')),

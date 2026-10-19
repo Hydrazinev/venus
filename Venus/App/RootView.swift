@@ -6,7 +6,8 @@ struct RootView: View {
     @StateObject private var demo = DemoPlayer()
     @State private var useDemo = ProcessInfo.processInfo.arguments.contains("-demo")
     @State private var manualWeb = false
-    @State private var showLibrary = !ProcessInfo.processInfo.arguments.contains("-demo")   // start on the library
+    // Start on the library, unless there is a record to pick up again (then on the turntable).
+    @State private var showLibrary = !ProcessInfo.processInfo.arguments.contains("-demo") && ResumeStore().load() == nil
     @StateObject private var library = LibraryLoader()
     @StateObject private var search = SearchLoader()
     @StateObject private var trackList = TrackListLoader()
@@ -16,7 +17,7 @@ struct RootView: View {
         content
             .animation(.smooth(duration: 0.4), value: showLibrary)
             .animation(.smooth(duration: 0.3), value: showWeb)
-            .onChange(of: scenePhase) { _, phase in if phase != .active { bridge.persistSession() } }
+            .onChange(of: scenePhase) { _, phase in if phase != .active { bridge.persistSession(); bridge.saveResumeNow() } }
     }
 
     private var content: some View {

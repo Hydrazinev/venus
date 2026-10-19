@@ -15,11 +15,11 @@ struct TonearmView: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
+            let degrees = TonearmAngle.degrees(needleDown: needleDown, progress: progress)
             ZStack {
                 base(w: w, h: h)
                 arm(w: w, h: h)
-                    .rotationEffect(.degrees(TonearmAngle.degrees(needleDown: needleDown, progress: progress)),
-                                    anchor: UnitPoint(x: pivotX, y: pivotY))
+                    .rotationEffect(.degrees(degrees), anchor: UnitPoint(x: pivotX, y: pivotY))
                     .shadow(color: .black.opacity(0.42), radius: 5, x: 8, y: 11)
                     .animation(.spring(response: 0.75, dampingFraction: 0.78), value: needleDown)
                     .animation(.linear(duration: 0.6), value: progress)

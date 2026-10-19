@@ -9,8 +9,6 @@ import AVFoundation
 final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessageHandler, WKNavigationDelegate {
     @Published private(set) var nowPlaying: NowPlaying?
     @Published private(set) var status: BridgeStatus = .unreadable
-    /// Temporary diagnostics shown on screen while the page integration is being verified.
-    @Published private(set) var debugLine = "no message from page yet"
     /// Until a song is shown, the background follows the app's own cover.
     @Published private(set) var palette = ArtworkPalette.from(UIImage(named: "DefaultCover"))
     @Published private(set) var artwork: UIImage?
@@ -19,6 +17,16 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
     /// Last cover fetched; `image == nil` means the fetch failed (treated as ready so we never wait forever).
     private var artworkCache: (url: URL, image: UIImage?)?
     private var loadingURL: URL?
+
+    // Resume where you left off.
+    private let resumeStore = ResumeStore()
+    private var restored: ResumePoint?              // the remembered record, shown until something plays
+    private var pendingResume: ResumePoint?         // being reopened: jump to the saved spot once the page has it
+    private var resumeSeeked = false
+    private var currentVideoId: String?
+    private var currentListId: String?
+    private var lastSaved = Date.distantPast
+    private var lastSavedPlaying: Bool?
 
     let webView: WKWebView
     private static let home = URL(string: "https://music.youtube.com/")!
@@ -49,10 +57,74 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
             try? session.setActive(true)
         }
         webView.load(URLRequest(url: Self.home))
+        if let point = resumeStore.load() { showRemembered(point) }
     }
 
     func send(_ command: PlaybackCommand) {
+        // Nothing is loaded yet, only the remembered record is on show: playing means reopening it.
+        if command == .play, let point = restored { resume(point); return }
         webView.evaluateJavaScript(PlayerScript.javaScript(for: command), completionHandler: nil)
+    }
+
+    // MARK: Resume where you left off
+
+    /// Shows the last record straight away, paused, with its cover and colors. Nothing plays by itself.
+    private func showRemembered(_ point: ResumePoint) {
+        restored = point
+        nowPlaying = point.asNowPlaying
+        track = TrackDisplay(title: point.title, artist: point.artist)
+        guard let url = point.artworkURL else { return }
+        Task { [weak self] in
+            let image = await CoverLoader.shared.image(from: [url])
+            guard let self, self.restored == point || self.track?.title == point.title else { return }
+            self.artwork = image
+            self.palette = ArtworkPalette.from(image)
+        }
+    }
+
+    /// The needle was put down on the remembered record: reopen the song at the saved spot.
+    private func resume(_ point: ResumePoint) {
+        guard let url = point.url else { return }
+        pendingResume = point
+        resumeSeeked = false
+        var playing = point.asNowPlaying
+        playing.isPlaying = true                       // the needle drops at once; the music follows
+        nowPlaying = playing
+        webView.load(URLRequest(url: url))
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard let self, self.restored == point else { return }
+            self.nowPlaying = point.asNowPlaying       // it never started: put the needle back up
+            self.pendingResume = nil
+        }
+    }
+
+    /// While reopening: jump to the saved second once the right song is loaded, then finish.
+    private func stepResume(_ np: NowPlaying) {
+        guard let target = pendingResume else { return }
+        switch ResumeStep.decide(target: target, observedVideoId: currentVideoId, position: np.position,
+                                 duration: np.duration, alreadySeeked: resumeSeeked) {
+        case .seek(let seconds): send(.seek(seconds)); resumeSeeked = true
+        case .done: pendingResume = nil
+        case .wait: break
+        }
+    }
+
+    /// Remembers the song and spot every few seconds, and straight away when you pause or play.
+    private func maybeSave(_ np: NowPlaying) {
+        guard pendingResume == nil, restored == nil,
+              Date().timeIntervalSince(lastSaved) >= 5 || lastSavedPlaying != np.isPlaying,
+              let point = ResumePoint.make(from: np, videoId: currentVideoId, listId: currentListId) else { return }
+        resumeStore.save(point)
+        lastSaved = Date()
+        lastSavedPlaying = np.isPlaying
+    }
+
+    /// Saves the current spot right now (used when the app goes to the background).
+    func saveResumeNow() {
+        guard pendingResume == nil, restored == nil, let np = nowPlaying,
+              let point = ResumePoint.make(from: np, videoId: currentVideoId, listId: currentListId) else { return }
+        resumeStore.save(point)
     }
 
     /// Shows a new song only once its cover has loaded (see `TrackDisplayGate`), so the title,
@@ -82,6 +154,7 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
     /// Starts a library item in the main web view. Playlists autoplay from `watch?list=`;
     /// for albums the page's play button is pressed once the album page has loaded.
     func play(_ item: LibraryItem) {
+        pendingResume = nil
         webView.load(URLRequest(url: item.playURL))
         guard item.kind == .album else { return }
         Task { [weak self] in
@@ -92,6 +165,7 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
 
     /// Plays one song from an album/playlist; its link keeps the album as the queue.
     func play(_ track: AlbumTrack) {
+        pendingResume = nil
         webView.load(URLRequest(url: track.playURL))
     }
 
@@ -106,10 +180,12 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
         guard let payload = message.body as? [String: Any] else { return }
         Task { @MainActor in
             status = BridgeStatus.evaluate(payload)
-            let v = payload["video"] as? [String: Any]
-            debugLine = "bar=\(payload["hasBar"] ?? "?") signIn=\(payload["signInVisible"] ?? "?") path=\(payload["path"] ?? "?") title=\((payload["title"] as? String)?.isEmpty == false ? "yes" : "no") dur=\(v?["duration"] ?? "nil") paused=\(v?["paused"] ?? "nil") artwork=\(payload["artworkSrc"] is String ? "yes" : "no")"
-            nowPlaying = NowPlayingParser.parse(payload)
-            if let np = nowPlaying { advanceDisplay(np) }
+            let parsed = NowPlayingParser.parse(payload)
+            currentVideoId = payload["videoId"] as? String
+            currentListId = payload["listId"] as? String
+            if parsed != nil { restored = nil; nowPlaying = parsed }
+            else if restored == nil { nowPlaying = nil }       // else keep showing the remembered record
+            if let np = parsed { advanceDisplay(np); stepResume(np); maybeSave(np) }
         }
     }
 }

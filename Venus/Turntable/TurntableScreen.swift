@@ -4,13 +4,30 @@ struct TurntableScreen<Player: PlayerSource>: View {
     @ObservedObject var player: Player
     /// Called when the tonearm is tapped while no song is loaded.
     var onEmptyTap: () -> Void = {}
-    @State private var state = TurntableState()
+    @State private var state: TurntableState
+    @State private var roll: RollScrub?                            // while a finger turns the record
+    @State private var pendingSeek: (progress: Double, token: UUID)?   // the arm waits here until the song catches up
     @State private var direction: CGFloat = 1       // 1 = next song enters from the right
     private let smooth = Animation.smooth(duration: 0.55)
 
+    init(player: Player, onEmptyTap: @escaping () -> Void = {}) {
+        self.player = player
+        self.onEmptyTap = onEmptyTap
+        var initial = TurntableState()
+        initial.apply(player.nowPlaying)               // start in the right state, not a moment after appearing
+        _state = State(initialValue: initial)
+    }
+
+    private var duration: TimeInterval { player.nowPlaying?.duration ?? 0 }
+    private var liveProgress: Double { player.nowPlaying.map { $0.duration > 0 ? $0.position / $0.duration : 0 } ?? 0 }
+    /// What the arm shows: the spot being turned to, then the chosen spot until the song reaches it.
+    private var displayProgress: Double {
+        if let roll { return roll.progress }
+        return pendingSeek?.progress ?? liveProgress
+    }
+
     var body: some View {
         let track = player.track
-        let progress = player.nowPlaying.map { $0.duration > 0 ? $0.position / $0.duration : 0 } ?? 0
         let trackKey = (track?.title ?? "") + "|" + (track?.artist ?? "")
         ZStack {
             background
@@ -23,14 +40,17 @@ struct TurntableScreen<Player: PlayerSource>: View {
                             sleeve(side: side * 1.08)
                             RecordView(title: track?.title ?? "Choose music", artist: track?.artist ?? "",
                                        style: RecordStyle.make(from: player.palette),
-                                       isSpinning: state.isSpinning)
+                                       isSpinning: state.isSpinning,
+                                       onRollStart: startRoll,
+                                       onRoll: { roll?.rotate(byDegrees: $0) },
+                                       onRollEnd: finishRoll)
                                 .frame(width: side * 0.98, height: side * 0.98)
                         }
                         .id(trackKey)
                         .transition(.asymmetric(
                             insertion: .offset(x: direction * 260).combined(with: .opacity),
                             removal: .offset(x: -direction * 260).combined(with: .opacity)))
-                        TonearmView(needleDown: state.needleDown, progress: progress, onToggle: toggleNeedle)
+                        TonearmView(needleDown: state.needleDown, progress: displayProgress, onToggle: toggleNeedle)
                             .frame(width: side * 0.22, height: side * 0.98)
                             .padding(.leading, side * 0.04)
                     }
@@ -49,7 +69,11 @@ struct TurntableScreen<Player: PlayerSource>: View {
             }
         })
         .onAppear { state.apply(player.nowPlaying) }
-        .onChange(of: player.nowPlaying) { _, new in state.apply(new) }
+        .onChange(of: player.nowPlaying) { _, new in
+            state.apply(new)
+            if let pending = pendingSeek, abs(liveProgress - pending.progress) < 0.03 { pendingSeek = nil }
+        }
+        .overlay(alignment: .top) { scrubBubble }
     }
 
     /// A spotlight behind the record over a gradient, with darker edges. Crossfades between songs.
@@ -94,6 +118,37 @@ struct TurntableScreen<Player: PlayerSource>: View {
         .rotationEffect(.degrees(-2.6))                                                                // casually laid down
         .shadow(color: .black.opacity(0.45), radius: 22, x: 4, y: 14)
         .animation(.easeInOut(duration: 0.5), value: player.artwork.map(ObjectIdentifier.init))
+    }
+
+    /// The time you would jump to, shown while the record is being turned.
+    @ViewBuilder private var scrubBubble: some View {
+        if let roll {
+            Text("\(ClockTime.format(roll.seconds)) / \(ClockTime.format(duration))")
+                .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(.black.opacity(0.45), in: Capsule())
+                .padding(.top, 28)
+                .transition(.opacity)
+        }
+    }
+
+    private func startRoll() {
+        guard duration > 0 else { return }
+        roll = RollScrub(startSeconds: player.nowPlaying?.position ?? 0, duration: duration)
+    }
+
+    /// The finger lifted: jump the song to the spot and keep the arm there until the song gets there.
+    private func finishRoll() {
+        guard let finished = roll else { return }
+        roll = nil
+        player.send(.seek(finished.seconds))
+        let token = UUID()
+        pendingSeek = (finished.progress, token)
+        Task {                                          // never wait forever if the song does not report back
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            if pendingSeek?.token == token { pendingSeek = nil }
+        }
     }
 
     private func toggleNeedle() {
