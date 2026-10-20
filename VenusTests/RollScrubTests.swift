@@ -139,3 +139,46 @@ final class SpinClockHoldTests: XCTestCase {
         XCTAssertEqual(clock.total, 0)
     }
 }
+
+final class RollMotionTests: XCTestCase {
+    func testARecordRollingItsOwnCircumferenceTurnsOnce() {
+        XCTAssertEqual(RollMotion.degrees(forTravel: 2 * .pi * 100, radius: 100), 360, accuracy: 1e-9)
+    }
+
+    func testRollingHalfWayRoundTurnsHalfAsFar() {
+        XCTAssertEqual(RollMotion.degrees(forTravel: .pi * 100, radius: 100), 180, accuracy: 1e-9)
+    }
+
+    func testRollingRightTurnsClockwiseAndLeftTurnsTheOtherWay() {
+        XCTAssertGreaterThan(RollMotion.degrees(forTravel: 80, radius: 100), 0)
+        XCTAssertLessThan(RollMotion.degrees(forTravel: -80, radius: 100), 0)
+    }
+
+    func testNoTravelMeansNoTurn() {
+        XCTAssertEqual(RollMotion.degrees(forTravel: 0, radius: 100), 0)
+    }
+
+    func testABiggerRecordTurnsLessForTheSameDistance() {
+        XCTAssertLessThan(abs(RollMotion.degrees(forTravel: 300, radius: 200)), abs(RollMotion.degrees(forTravel: 300, radius: 100)))
+    }
+
+    func testBrokenInputsGiveNoTurn() {
+        XCTAssertEqual(RollMotion.degrees(forTravel: 100, radius: 0), 0)
+        XCTAssertEqual(RollMotion.degrees(forTravel: 100, radius: -5), 0)
+        XCTAssertEqual(RollMotion.degrees(forTravel: .nan, radius: 100), 0)
+        XCTAssertEqual(RollMotion.degrees(forTravel: 100, radius: .infinity), 0)
+    }
+
+    func testTheRollDistanceFollowsTheScreenWidthButStaysSensible() {
+        XCTAssertEqual(RollMotion.distance(forScreenWidth: 1000), 600, accuracy: 1e-9)
+        XCTAssertEqual(RollMotion.distance(forScreenWidth: 200), 300)       // never a tiny nudge
+        XCTAssertEqual(RollMotion.distance(forScreenWidth: 5000), 900)      // never a huge swing
+        XCTAssertEqual(RollMotion.distance(forScreenWidth: .nan), 600)
+    }
+
+    func testTheInAndOutPositionsAreOnOppositeSides() {
+        let right = RollMotion.travel(direction: 1, distance: 600), left = RollMotion.travel(direction: -1, distance: 600)
+        XCTAssertEqual(right.entering, 600); XCTAssertEqual(right.leaving, -600)
+        XCTAssertEqual(left.entering, -600); XCTAssertEqual(left.leaving, 600)
+    }
+}

@@ -44,3 +44,23 @@ struct RollScrub: Equatable {
     /// Never the very last second, so rolling to the end does not skip to the next song.
     private func clamped(_ value: TimeInterval) -> TimeInterval { min(max(value, 0), max(duration - 1, 0)) }
 }
+
+/// How a record rolls off to the side and the next one rolls in, like a wheel along the ground.
+enum RollMotion {
+    /// How far a record turns after rolling `travel` points sideways: its own circumference is one full turn.
+    static func degrees(forTravel travel: Double, radius: Double) -> Double {
+        guard travel.isFinite, radius.isFinite, radius > 0 else { return 0 }
+        return travel / radius * 180 / .pi
+    }
+
+    /// How far to roll: most of the way across the screen, but never a tiny nudge or a huge swing.
+    static func distance(forScreenWidth width: Double) -> Double {
+        guard width.isFinite else { return 600 }
+        return min(max(width * 0.6, 300), 900)
+    }
+
+    /// Where the new record starts and where the old one goes: opposite sides, so one rolls in as the other rolls out.
+    static func travel(direction: Double, distance: Double) -> (entering: Double, leaving: Double) {
+        (direction * distance, -direction * distance)
+    }
+}

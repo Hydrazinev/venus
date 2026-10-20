@@ -13,13 +13,15 @@ struct RecordView: View {
     var onRollEnd: () -> Void = {}
     @State private var clock = SpinClock()
     @State private var lastTouch: CGPoint?
+    @Environment(\.rollTravel) private var rollTravel      // sideways travel during a song change
 
     var body: some View {
         GeometryReader { geo in
             let d = min(geo.size.width, geo.size.height)
             ZStack {
                 TimelineView(.animation) { ctx in
-                    disc(size: d).rotationEffect(.degrees(clock.angle(at: ctx.date, spinning: isSpinning)))
+                    disc(size: d).rotationEffect(.degrees(clock.angle(at: ctx.date, spinning: isSpinning)
+                                                          + RollMotion.degrees(forTravel: Double(rollTravel), radius: Double(d) / 2)))
                 }
                 sheen(size: d).frame(width: d, height: d).allowsHitTesting(false)
             }
@@ -151,9 +153,6 @@ struct RecordView: View {
             Circle().fill(style.label.color)
             Circle().strokeBorder(style.labelRing.color, lineWidth: size * 0.022)
             Circle().stroke(style.labelRing.color.opacity(0.4), lineWidth: 0.8).frame(width: size * 0.9)
-            // Small line of lettering curved around the top edge, like a pressed label.
-            CircularText(text: "VENUS  ·  STEREO", radius: size * 0.405, fontSize: size * 0.040)
-                .foregroundStyle(text.opacity(0.7))
             // Title above the spindle hole, artist below. Each has a fixed box and shrinks to fit it,
             // so a long title keeps most of its words instead of being cut off.
             Text(title)
@@ -209,25 +208,5 @@ struct SeededRandom {
     mutating func next() -> Double {
         state = state &* 6364136223846793005 &+ 1442695040888963407
         return Double(state >> 11) / Double(1 << 53)
-    }
-}
-
-/// Text laid out along the top of a circle, each letter turned to follow the curve.
-struct CircularText: View {
-    let text: String
-    let radius: CGFloat
-    let fontSize: CGFloat
-
-    var body: some View {
-        let chars = Array(text)
-        let step = Double(fontSize * 0.72 / radius) * 180 / .pi          // degrees per letter
-        ZStack {
-            ForEach(chars.indices, id: \.self) { i in
-                Text(String(chars[i]))
-                    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
-                    .offset(y: -radius)
-                    .rotationEffect(.degrees((Double(i) - Double(chars.count - 1) / 2) * step))
-            }
-        }
     }
 }

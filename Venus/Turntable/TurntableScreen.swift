@@ -8,7 +8,7 @@ struct TurntableScreen<Player: PlayerSource>: View {
     @State private var roll: RollScrub?                            // while a finger turns the record
     @State private var pendingSeek: (progress: Double, token: UUID)?   // the arm waits here until the song catches up
     @State private var direction: CGFloat = 1       // 1 = next song enters from the right
-    private let smooth = Animation.smooth(duration: 0.55)
+    private let smooth = Animation.spring(response: 0.75, dampingFraction: 0.88)   // soft, no bounce
 
     init(player: Player, onEmptyTap: @escaping () -> Void = {}) {
         self.player = player
@@ -35,7 +35,9 @@ struct TurntableScreen<Player: PlayerSource>: View {
                 GeometryReader { geo in
                     let side = min(geo.size.height * 0.97, geo.size.width / 1.84)
                     HStack(spacing: -side * 0.22) {
-                        // Sleeve + record slide out and in together when the song changes.
+                        // On a song change the old sleeve and record roll out one way while the new ones roll in
+                        // from the other. A ZStack lets the two sets overlap instead of pushing each other aside.
+                        ZStack {
                         HStack(spacing: -side * 0.22) {
                             sleeve(side: side * 1.08)
                             RecordView(title: track?.title ?? "Choose music", artist: track?.artist ?? "",
@@ -47,9 +49,8 @@ struct TurntableScreen<Player: PlayerSource>: View {
                                 .frame(width: side * 0.98, height: side * 0.98)
                         }
                         .id(trackKey)
-                        .transition(.asymmetric(
-                            insertion: .offset(x: direction * 260).combined(with: .opacity),
-                            removal: .offset(x: -direction * 260).combined(with: .opacity)))
+                        .transition(.roll(direction: direction, distance: RollMotion.distance(forScreenWidth: geo.size.width)))
+                        }
                         TonearmView(needleDown: state.needleDown, progress: displayProgress, onToggle: toggleNeedle)
                             .frame(width: side * 0.22, height: side * 0.98)
                             .padding(.leading, side * 0.04)
