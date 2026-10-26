@@ -35,13 +35,13 @@ Pick a song and it appears as a spinning vinyl record with its album cover. The 
 
 ### The 7-day catch
 
-Apps installed with a free Apple ID **stop opening after 7 days**. To refresh it, plug the iPad in and press **Run** again in Xcode. It takes about a minute, and your YouTube Music sign-in is kept as long as you don't delete the app.
+Apps installed with a free Apple ID **stop opening after 7 days**, counted from when Apple creates the app's signing certificate (not from when you press Run). To renew it, plug the iPad in and press **Run** again in Xcode, or use `scripts/refresh-ipad.sh --force`, which makes sure Apple issues a fresh certificate. It takes about a minute, and your YouTube Music sign-in is kept as long as you don't delete the app.
 
 ### Refreshing without the cable (optional)
 
 Plug the iPad in once, then in Xcode open **Window → Devices and Simulators**, select it and tick **Connect via network**. After that you can press Run over Wi-Fi.
 
-To avoid even that, `scripts/refresh-ipad.sh --force` rebuilds and reinstalls Venus on your iPad in one command (cable or same Wi-Fi). `scripts/install-schedule.sh` makes your Mac check every hour and refresh as soon as your iPad is awake and on the same Wi-Fi, and warns you if it couldn't reach the iPad for several days. (A sleeping iPad can't be reached over Wi-Fi.) `scripts/uninstall-schedule.sh` turns that off. Your Mac has to be on, and on the same Wi-Fi as the iPad (some hotel and hotspot networks block that).
+To avoid even that, `scripts/refresh-ipad.sh --force` rebuilds and reinstalls Venus on your iPad in one command (cable or same Wi-Fi). `scripts/install-schedule.sh` makes your Mac check every hour and refresh once the certificate has 3 days or less left, as soon as your iPad is awake and on the same Wi-Fi, and warns you if it couldn't reach the iPad for several days. (A sleeping iPad can't be reached over Wi-Fi.) `scripts/uninstall-schedule.sh` turns that off. Your Mac has to be on, and on the same Wi-Fi as the iPad (some hotel and hotspot networks block that).
 
 ## Using it
 
