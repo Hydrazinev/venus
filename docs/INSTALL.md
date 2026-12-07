@@ -2,7 +2,21 @@
 
 Back to the [README](../README.md).
 
-## What you need
+## The quick way
+
+Paste this into Terminal and follow what it says:
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hydrazinev/venus/main/scripts/bootstrap.sh)"
+```
+
+It installs what is missing (Xcode from the App Store, XcodeGen), sets up signing with your Apple ID, and installs Venus on your plugged-in iPad. The rest of this page is the same thing done by hand, if you prefer that or something goes wrong.
+
+Optional settings for the command: `VENUS_INSTALL_DIR` (where to download, default `~/venus`), `VENUS_TEAM` (which team, if your Apple ID has several), `VENUS_BUNDLE_ID` (your own app id), `VENUS_DEVICE` (which iPad, by name, if several are plugged in).
+
+## By hand
+
+### What you need
 
 - A **Mac** with the latest **Xcode** (free from the Mac App Store). Open Xcode once so it can finish installing.
 - An **iPad** on iPadOS 17 or newer, and a USB cable.
@@ -10,7 +24,7 @@ Back to the [README](../README.md).
 - Your own **YouTube Music** account. Premium is recommended (no ads, and background playback works best).
 - [Homebrew](https://brew.sh), to install one small tool.
 
-## Install it on your iPad
+### Install it on your iPad
 
 1. **Get the project** onto your Mac (the folder you were sent, or `git clone` it) and open Terminal in it.
 2. **Install XcodeGen**, which builds the Xcode project for you:

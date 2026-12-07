@@ -13,7 +13,7 @@
 # one while it is still valid. So each refresh first removes the cached certificates for this app, which makes
 # Xcode ask Apple for a brand new one, and then records the real expiry date from the build.
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PATH="$HOME/Library/Application Support/Venus/tools/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"   # tools/bin: XcodeGen when install.sh downloaded it
 cd "$(dirname "$0")/.." || exit 1
 
 STATE="$HOME/Library/Application Support/Venus"

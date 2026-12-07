@@ -24,6 +24,7 @@ Swift 5.9+, SwiftUI, WebKit (`WKWebView` hosting music.youtube.com), AVFoundatio
 - Wi-Fi refresh needs the iPad paired once by cable and "Connect via network" ticked in Xcode (Window → Devices and Simulators). Both devices must be on the same, non-isolated network.
 
 ## Commands
+- Friends install with one command: `scripts/bootstrap.sh` (curl | bash from GitHub raw) → clones to `~/venus` → `scripts/install.sh` (waits for Xcode + Apple ID sign-in, writes `Config/Local.xcconfig` from the team in Xcode's prefs with bundle id `com.venus.player.<teamid>`, downloads XcodeGen to `~/Library/Application Support/Venus/tools/bin` if no Homebrew, waits for a trusted Developer-Mode iPad, then runs `refresh-ipad.sh --force`, launches, offers the schedule). Test it on a scratch clone with `VENUS_INSTALL_DIR` and `VENUS_DEVICE=no-such-ipad` so it stops before touching the owner's iPad.
 - Generate project: `xcodegen`
 - Test: `xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'`
 - Real-iPad runs are done by the owner from Xcode (or `scripts/refresh-ipad.sh --force`). Preview the UI without YouTube Music: launch args `-demo`, `-demoCover dark|light|vivid`, `-demoPlaying YES`, `-demoTitle`, `-demoArtist`, `-demoTour YES` (cycles three made-up songs; used for the README GIF). Simulator demo settings persist in the app's defaults, so pass `-demoTitle`/`-demoArtist` explicitly when recording to avoid a stale real song name.

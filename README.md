@@ -35,7 +35,7 @@ Venus/Turntable/   Record, tonearm, spin physics, flick vs. turn gestures, the r
 Venus/Library/     "For you", playlists, song lists and search, each read by its own hidden web view
 Shared/            Cover colors to record style and background
 VenusTests/        198 XCTest tests
-scripts/           Re-signing every 7 days: refresh-ipad.sh and an hourly LaunchAgent
+scripts/           One-command install (bootstrap.sh, install.sh) and re-signing every 7 days (refresh-ipad.sh, an hourly LaunchAgent)
 ```
 
 **Flow for a swipe:** finger lifts → flick or turn? (distance, direction and time) → `next` command → injected script clicks the page's Next button (or drives the video) → the page reports the new song every 250 ms → the display gate waits for its cover → cover colors → record style and backdrop → roll animation.
@@ -61,11 +61,26 @@ xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro
 
 - **Unofficial.** It reads YouTube Music's website, so it can stop working whenever YouTube changes the site.
 - **iPad only**, iPadOS 17 or newer. You need your own YouTube Music account; Premium is recommended.
-- **No download.** It is built from source with Xcode on a Mac and a free Apple ID, and must be refreshed every 7 days.
+- **Not on the App Store.** It is built on your Mac with Xcode and a free Apple ID (one command, above), and must be refreshed every 7 days. The installer can set that up to happen automatically.
 
 ## Install
 
-You need a Mac with Xcode, an iPad, a free Apple ID and Homebrew. Step-by-step instructions, the 7-day refresh, and fixes for common problems: [docs/INSTALL.md](docs/INSTALL.md).
+You need a Mac, an iPad (iPadOS 17+) with its cable, and a free Apple ID. Paste this into Terminal:
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Hydrazinev/venus/main/scripts/bootstrap.sh)"
+```
+
+It walks you through everything and waits while you do each step:
+
+1. **Xcode.** If it is missing, the Mac App Store opens. Install it (free) and open it once.
+2. **Download.** The project goes into `~/venus`.
+3. **Apple ID.** If Xcode isn't signed in yet, it asks you to sign in. Your team ID and a unique app id are then set up for you.
+4. **iPad.** Plug it in, tap Trust, and turn on Developer Mode when it asks.
+5. **Build and install.** It builds Venus, installs it, and opens it. The first time, you trust your Apple ID on the iPad.
+6. **Optional.** It can refresh Venus automatically, because a free Apple ID signs apps for only 7 days.
+
+Run the same command again any time to update or reinstall. Manual steps and fixes for common problems: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Privacy
 
