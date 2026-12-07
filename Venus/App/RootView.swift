@@ -24,8 +24,11 @@ struct RootView: View {
         ZStack {
             // The one web view stays full-size and in the hierarchy at all times (covered by the
             // turntable once signed in); a shrunken or detached web view makes the page pause.
+            // While YouTube Music is shown, it starts below Venus's own bar, so nothing of ours covers its
+            // header (its "Sign in" button sits top right and does not scroll). Hidden, it is full-size again.
             PlayerHostView(webView: bridge.webView)
-                .ignoresSafeArea()
+                .padding(.top, showWeb ? Self.webBarHeight : 0)
+                .ignoresSafeArea(.container, edges: showWeb ? [.horizontal, .bottom] : .all)
                 .allowsHitTesting(showWeb)
 
             // Solid layer over the web view: it is white while loading and must never show through
@@ -78,14 +81,22 @@ struct RootView: View {
         }
     }
 
+    static let webBarHeight: CGFloat = 56
+
+    /// Venus's bar above YouTube Music (sign-in or browsing): its own space, never on top of the page.
     private var webControls: some View {
-        VStack {
-            HStack {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(bridge.status == .signedOut ? "Sign in to YouTube Music" : "YouTube Music")
+                    .font(.headline).foregroundStyle(.white)
                 Spacer()
-                Button("Done") { manualWeb = false }.buttonStyle(.borderedProminent).padding()
-                Button("Use demo") { useDemo = true }.buttonStyle(.bordered).padding(.trailing)
+                Button("Use demo") { useDemo = true }.buttonStyle(.bordered).tint(.white)
+                Button("Done") { manualWeb = false }.buttonStyle(.borderedProminent)
             }
-            Spacer()
+            .padding(.horizontal, 16)
+            .frame(height: Self.webBarHeight)
+            .background(Color(red: 0.157, green: 0.071, blue: 0.075).ignoresSafeArea(edges: .top))
+            Spacer(minLength: 0).allowsHitTesting(false)
         }
     }
 
