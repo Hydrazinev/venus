@@ -7,11 +7,10 @@
 <p align="center"><img src="docs/images/turntable-tour.gif" width="640" alt="The record changes style with each song: pink splatter, black, then white marble"></p>
 
 <p align="center">
-  <img src="docs/images/turntable-vivid.jpg" width="32%" alt="A colorful cover gives a splatter record">
-  <img src="docs/images/turntable-dark.jpg" width="32%" alt="A dark cover gives a black record">
-  <img src="docs/images/turntable-light.jpg" width="32%" alt="A light cover gives a white marble record">
+  <img src="docs/images/ipad-happier-than-ever.jpg" width="49%" alt="Venus on iPad playing Happier Than Ever by Billie Eilish: a beige cover gives a black record with a beige label">
+  <img src="docs/images/ipad-stop-the-wedding.jpg" width="49%" alt="Venus on iPad playing Stop The Wedding! by Ashe: a darker cover gives a black record with a dark label">
 </p>
-<p align="center"><sub>Three kinds of cover: colorful, dark and light. Recorded in the iPad simulator in demo mode, with made-up songs.</sub></p>
+<p align="center"><sub>On a real iPad with YouTube Music: the label and background take their colors from each cover. The GIF above is the simulator's demo mode, with made-up songs.</sub></p>
 
 > Built with AI assistance (Claude Code) under my direction. The design decisions below are mine to explain; the code was written with help, reviewed, and covered by tests.
 
