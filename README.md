@@ -1,82 +1,80 @@
+<img src="docs/images/app-icon-256.png" width="96" align="right" alt="Venus icon">
+
 # Venus
 
-A virtual record player for your iPad that plays **your own YouTube Music account**.
+**A vinyl record player for your iPad that plays your own YouTube Music account.** Pick a song and it turns into a spinning record whose color, texture and backdrop come from the album cover. Drop the needle to play, swipe the record to change songs, and turn it by hand to move through the song.
 
-Pick a song and it appears as a spinning vinyl record with its album cover. The record, label and background change with every cover. Drop or lift the needle to play and pause, and swipe left or right to change songs.
+<p align="center">
+  <img src="docs/images/turntable-vivid.jpg" width="32%" alt="A colorful cover gives a splatter record">
+  <img src="docs/images/turntable-dark.jpg" width="32%" alt="A dark cover gives a black record">
+  <img src="docs/images/turntable-light.jpg" width="32%" alt="A light cover gives a white marble record">
+</p>
+<p align="center"><sub>The same song on three kinds of cover: colorful, dark and light. Screenshots from the iPad simulator in demo mode.</sub></p>
 
-> **Heads up:** this is a personal project, not a product. It is not on the App Store and never will be. It is not made by or connected to YouTube, Google or MD Vinyl (it is only inspired by MD Vinyl's look). It works by reading YouTube Music's own website inside the app, which is unofficial, so **it can stop working whenever YouTube changes their site.**
+> Built with AI assistance (Claude Code) under my direction. The design decisions below are mine to explain; the code was written with help, reviewed, and covered by tests.
 
-## What you need
+## What it does
 
-- A **Mac** with the latest **Xcode** (free from the Mac App Store). Open Xcode once so it can finish installing.
-- An **iPad** on iPadOS 17 or newer, and a USB cable.
-- A free **Apple ID**. You do **not** need the paid developer program.
-- Your own **YouTube Music** account. Premium is recommended (no ads, and background playback works best).
-- [Homebrew](https://brew.sh), to install one small tool.
+- **A record that follows the cover.** Colorful covers give a splatter record in the cover's own colors, dark covers give smoky black marble, light covers give white marble. The background is a gradient picked from the cover's strongest colors.
+- **Play it like a turntable.** Tap the tonearm to drop or lift the needle. The platter eases up to speed and coasts to a stop. A quick flick changes the song; a slow turn with your finger scrubs through it.
+- **Song changes look physical.** The record and its sleeve roll out and the next ones roll in. The title waits until the new cover and colors are ready, so you never see a new title on the old cover.
+- **Your YouTube Music, not a copy.** "For you" recommendations, your playlists, album and playlist song lists, and search, all read from your own signed-in account. Recommendations are kept between launches so the library opens instantly.
+- **Picks up where you left off.** Reopen the app and the last song is on the turntable at the same position.
+- **Keeps playing** with the iPad locked.
 
-## Install it on your iPad
+## How it works
 
-1. **Get the project** onto your Mac (the folder you were sent, or `git clone` it) and open Terminal in it.
-2. **Install XcodeGen**, which builds the Xcode project for you:
-   ```
-   brew install xcodegen
-   ```
-3. **Make it yours.** Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it is never committed) and fill in two lines:
-   - `DEVELOPMENT_TEAM` is **your** team ID. To find it, open Xcode, go to **Settings → Accounts**, sign in with your Apple ID and pick your Personal Team. The ID is the 10-character code shown for it, or in a project's **Signing & Capabilities**.
-   - `PRODUCT_BUNDLE_IDENTIFIER` is a name nobody else uses, for example `com.yourname.venus`.
-4. **Build the project:**
-   ```
-   xcodegen
-   open Venus.xcodeproj
-   ```
-5. **Prepare the iPad.** Plug it in, unlock it and tap **Trust**. Then turn on **Settings → Privacy & Security → Developer Mode** (the iPad restarts).
-6. **Run it.** In Xcode, pick your iPad from the device menu at the top and press **Run** (the triangle). The first build takes a few minutes.
-7. **Trust yourself on the iPad:** **Settings → General → VPN & Device Management →** your Apple ID **→ Trust**. Then open Venus.
+YouTube Music has no public API for playback. Venus hosts **music.youtube.com in a signed-in `WKWebView`** that stays underneath the native SwiftUI interface. A small script injected into the page reads what is playing and clicks the page's own controls. YouTube Music Premium does the actual audio, which is why background play and ad-free listening work.
 
-### The 7-day catch
+```
+Venus/App/         RootView: one long-lived web view under the native screens, plus a demo mode
+Venus/Player/      MusicBridge (the web view and its message channel), PlayerScript (the injected JavaScript),
+                   now-playing parser, display gate, resume store, diagnostics
+Venus/Turntable/   Record, tonearm, spin physics, flick vs. turn gestures, the record-and-sleeve roll
+Venus/Library/     "For you", playlists, song lists and search, each read by its own hidden web view
+Shared/            Cover colors to record style and background
+VenusTests/        198 XCTest tests
+scripts/           Re-signing every 7 days: refresh-ipad.sh and an hourly LaunchAgent
+```
 
-Apps installed with a free Apple ID **stop opening after 7 days**, counted from when Apple creates the app's signing certificate (not from when you press Run). To renew it, plug the iPad in and press **Run** again in Xcode, or use `scripts/refresh-ipad.sh --force`, which makes sure Apple issues a fresh certificate. It takes about a minute, and your YouTube Music sign-in is kept as long as you don't delete the app.
+**Flow for a swipe:** finger lifts → flick or turn? (distance, direction and time) → `next` command → injected script clicks the page's Next button (or drives the video) → the page reports the new song every 250 ms → the display gate waits for its cover → cover colors → record style and backdrop → roll animation.
 
-### Refreshing without the cable (optional)
+## Decisions worth discussing
 
-Plug the iPad in once, then in Xcode open **Window → Devices and Simulators**, select it and tick **Connect via network**. After that you can press Run over Wi-Fi.
+- **Drive the real web player, don't fake an API.** Calling YouTube Music's private endpoints directly would mean handling sign-in, streaming and Premium checks myself, and would break just as often. Hosting the real site means playback, sign-in and Premium all behave exactly as Google built them. The cost is that the page can change at any time, so every selector is recorded in [docs](docs/superpowers/notes/ytmusic-observations.md) as observed or inferred. Parsers return nothing instead of crashing, and the app shows "couldn't read the page" instead of guessing.
+- **One web view that never leaves the screen.** A web view that is shrunk, hidden or detached makes the page pause its audio. The player's web view therefore stays full-size, under an opaque layer, for the app's whole life. Library, song lists and search each use a separate hidden web view, so browsing never interrupts what is playing.
+- **The page is the source of truth.** The turntable never assumes a command worked. It only changes when the page reports a new song. This is what exposed a real bug: on iPad, YouTube Music serves a touch layout with no player bar, so the Next button doesn't exist. The script now looks for the exact "Next" button anywhere on the page, and if there is none, drives the video itself: jumping to its end lets the queue move on, and reads the song from the page's media session.
+- **Telling a flick from a turn.** A swipe on the record and a hand-turn look identical for the first moment. The gesture is classified when the finger lifts: under 0.45 s, at least 80 points and mostly sideways means "change song"; anything else was a turn and becomes a seek.
+- **No mismatched frames.** The page reports a new title before its cover, and sometimes still reports the old cover's address. A small state machine holds the new title until the cover is ready (or up to 1.5 s), then switches title, cover and colors together.
+- **Living with free signing.** A free Apple ID signs apps for 7 days, counted from when Apple issues the profile, not from the install. Reinstalling with a cached profile does not extend it, which I learned when the app expired. [`refresh-ipad.sh`](scripts/refresh-ipad.sh) sets the cached profiles aside to force a fresh one, rebuilds, reinstalls over cable or Wi-Fi, records the real expiry, and notifies the Mac if the iPad can't be reached.
 
-To avoid even that, `scripts/refresh-ipad.sh --force` rebuilds and reinstalls Venus on your iPad in one command (cable or same Wi-Fi). `scripts/install-schedule.sh` makes your Mac check every hour and refresh once the certificate has 3 days or less left, as soon as your iPad is awake and on the same Wi-Fi, and warns you if it couldn't reach the iPad for several days. (A sleeping iPad can't be reached over Wi-Fi.) `scripts/uninstall-schedule.sh` turns that off. Your Mac has to be on, and on the same Wi-Fi as the iPad (some hotel and hotspot networks block that).
+## Testing
 
-## Using it
+198 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music.
 
-- **First time:** open the library (it starts there). If asked, tap **⋯ → YouTube Music account…** and sign in to your own account, then tap **Done**.
-- **For you:** your own YouTube Music recommendations. Tap a song to play it, or an album or playlist to see its songs and pick one.
-- **Search:** the magnifying glass, then type and press Search.
-- **Turntable:** tap the **tonearm** to play or pause. **Swipe left** for the next song and **right** for the previous. The stack button at the top-left goes back to the library.
-- It keeps playing with the iPad locked.
+```bash
+xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
+```
+
+## Known limits
+
+- **Unofficial.** It reads YouTube Music's website, so it can stop working whenever YouTube changes the site.
+- **iPad only**, iPadOS 17 or newer. You need your own YouTube Music account; Premium is recommended.
+- **No download.** It is built from source with Xcode on a Mac and a free Apple ID, and must be refreshed every 7 days.
+
+## Install
+
+You need a Mac with Xcode, an iPad, a free Apple ID and Homebrew. Step-by-step instructions, the 7-day refresh, and fixes for common problems: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Privacy
 
-- Venus talks only to **YouTube Music** (`music.youtube.com`) and Google's own picture servers for covers (`ytimg.com`, `googleusercontent.com` and similar, over HTTPS). There is **no analytics, no tracking, no ads and no third-party code**, and nothing is sent to the author.
-- You sign in on **Google's own sign-in page**, shown inside the app. Venus never reads what you type there: its page scripts only run on `music.youtube.com`, and only read the song title, artist, cover and play position from the player bar. You can check this yourself in `Venus/Player/PlayerScript.swift`, and a test guards it.
-- Your sign-in is kept in the app's private storage on **your** iPad, the same way a browser keeps it. The app also remembers your last recommendations (titles, artists and cover addresses), the last song you played and how far in you were, and downloaded covers there. Deleting the app removes all of it. You can also sign out of YouTube Music from its account menu.
-- Because this is an unofficial app that you build yourself, **read the code before you type your Google password into it.** It is short, and it is yours.
+Venus talks only to YouTube Music and Google's picture servers. There is no analytics, tracking or third-party code. The injected script runs only on `music.youtube.com` and reads only the song title, artist, cover and position, which a test guards. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
-## If something goes wrong
+## Stack
 
-| What you see | What to try |
-|---|---|
-| The app won't open after about a week | Press Run in Xcode again (see "The 7-day catch"). |
-| "Untrusted Developer" | Settings → General → VPN & Device Management → Trust. |
-| Xcode says the bundle identifier is taken | Change `PRODUCT_BUNDLE_IDENTIFIER` in `Config/Local.xcconfig` to something more unique, run `xcodegen`, and try again. |
-| A signing error mentioning your team | Check `DEVELOPMENT_TEAM` in `Config/Local.xcconfig`, and that you are signed in under Xcode → Settings → Accounts. |
-| "For you" or search is empty or says it couldn't read the page | YouTube probably changed their site, or your sign-in expired. Try **⋯ → YouTube Music account…** to sign in again. |
-| Songs don't play | Make sure you are signed in, and that YouTube Music works on that account in a normal browser. |
+Swift, SwiftUI, WebKit, AVFoundation, XCTest, XcodeGen. Shell scripts and a LaunchAgent for re-signing.
 
-After changing `project.yml` or `Config/Local.xcconfig`, always run `xcodegen` again. The Xcode project is generated from it and is not saved in the repository.
+## Notices
 
-## For developers
-
-- SwiftUI, iPadOS 17+, generated with XcodeGen. Run the tests with `xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'` (use any iPad simulator you have installed).
-- Add `-demo` as a launch argument to skip YouTube Music and use a made-up song. `-demoCover dark|light|vivid` and `-demoPlaying YES` preview the record styles.
-- The design, plan and notes on how YouTube Music's pages are read are in `docs/`.
-
-## Please don't
-
-Don't publish this app or its code under a name that suggests it comes from YouTube, Google or MD Vinyl. It is meant for your own use, with your own account.
+- Not made by or connected to YouTube, Google or MD Vinyl. The look is inspired by MD Vinyl and recreated from scratch; none of its code or assets are used.
+- Please don't publish this app under a name that suggests it comes from YouTube, Google or MD Vinyl. It is meant for your own use, with your own account.
