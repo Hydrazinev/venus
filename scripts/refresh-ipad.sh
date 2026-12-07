@@ -37,22 +37,34 @@ trap 'rmdir "$LOCK"' EXIT
 LEFT=$(secs_left)
 if [ "$FORCE" = 0 ] && [ -f "$EXPIRES" ] && [ "$LEFT" -gt "$REFRESH_WHEN_LEFT" ]; then log "signing: $(describe); nothing to do"; exit 0; fi
 
-# Find a real iPad that is reachable right now (cable or Wi-Fi).
+# Find a real iPad that is reachable right now (cable or Wi-Fi). An iPad that has gone to sleep often shows as
+# "disconnected" until something knocks on its door, so ask it for its details (which opens the connection) and look
+# again, a few times, before giving up.
 JSON="$STATE/devices.json"
-xcrun devicectl list devices --json-output "$JSON" >/dev/null 2>&1
-DEVICE=$(VENUS_DEVICE="${VENUS_DEVICE:-}" python3 - "$JSON" <<'PY'
+find_device() {
+  xcrun devicectl list devices --json-output "$JSON" >/dev/null 2>&1
+  VENUS_DEVICE="${VENUS_DEVICE:-}" python3 - "$JSON" "$1" <<'PY'
 import json, os, sys
-want = os.environ.get("VENUS_DEVICE", "")
+want, mode = os.environ.get("VENUS_DEVICE", ""), sys.argv[2]        # mode: "connected" or "any"
 try: devices = json.load(open(sys.argv[1]))["result"]["devices"]
 except Exception: sys.exit(0)
 for d in devices:
     hw, cp, dp = d.get("hardwareProperties", {}), d.get("connectionProperties", {}), d.get("deviceProperties", {})
     if hw.get("reality") != "physical" or "iPad" not in hw.get("productType", ""): continue
-    if cp.get("tunnelState") != "connected": continue
     if want and want not in (dp.get("name"), hw.get("udid")): continue
+    if mode == "connected" and cp.get("tunnelState") != "connected": continue
     print(hw["udid"]); break
 PY
-)
+}
+DEVICE=$(find_device connected)
+for attempt in 1 2 3 4; do
+  [ -n "$DEVICE" ] && break
+  KNOWN=$(find_device any)
+  [ -z "$KNOWN" ] && break                                          # no paired iPad at all
+  xcrun devicectl device info details --device "$KNOWN" --timeout 8 >/dev/null 2>&1
+  sleep 2
+  DEVICE=$(find_device connected)
+done
 
 if [ -z "$DEVICE" ]; then
   log "no iPad reachable (same Wi-Fi? awake and unlocked? paired?). Signing: $(describe)"
@@ -70,25 +82,42 @@ if [ -z "$DEVICE" ]; then
 fi
 
 # Remove this app's cached certificates so Xcode requests a fresh one. They are kept aside and put back if the build fails.
-BUNDLE_ID=$(grep -h "^PRODUCT_BUNDLE_IDENTIFIER" Config/Local.xcconfig Config/Venus.xcconfig 2>/dev/null | tail -1 | sed 's/.*= *//')
 BACKUP="$STATE/profile-backup"; rm -rf "$BACKUP"; mkdir -p "$BACKUP"
-for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
-  [ -d "$dir" ] || continue
-  while IFS= read -r -d '' f; do
-    if [ -n "$BUNDLE_ID" ] && security cms -D -i "$f" 2>/dev/null | grep -q "$BUNDLE_ID"; then
-      mkdir -p "$BACKUP/$(basename "$dir")"; mv "$f" "$BACKUP/$(basename "$dir")/"
-    fi
-  done < <(find "$dir" -name '*.mobileprovision' -print0 2>/dev/null)
-done
+REMOVED=$(python3 - "$BACKUP" <<'PY'
+import os, plistlib, re, shutil, subprocess, sys
+backup = sys.argv[1]
+# The app's name: Config/Local.xcconfig (your own) overrides Config/Venus.xcconfig (the shared default).
+bundle = None
+for f in ("Config/Venus.xcconfig", "Config/Local.xcconfig"):
+    try:
+        for line in open(f):
+            m = re.match(r"\s*PRODUCT_BUNDLE_IDENTIFIER\s*=\s*(\S+)", line)
+            if m: bundle = m.group(1)
+    except OSError: pass
+removed = 0
+folder = os.path.expanduser("~/Library/Developer/Xcode/UserData/Provisioning Profiles")
+if bundle and os.path.isdir(folder):
+    for name in os.listdir(folder):
+        if not name.endswith(".mobileprovision"): continue
+        path = os.path.join(folder, name)
+        raw = subprocess.run(["security", "cms", "-D", "-i", path], capture_output=True).stdout
+        try: info = plistlib.loads(raw)
+        except Exception: continue
+        if info.get("Entitlements", {}).get("application-identifier", "").endswith("." + bundle):
+            shutil.move(path, os.path.join(backup, name)); removed += 1
+print(removed)
+PY
+)
 restore_profiles() {
-  for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
-    [ -d "$BACKUP/$(basename "$dir")" ] && mkdir -p "$dir" && mv "$BACKUP/$(basename "$dir")"/* "$dir"/ 2>/dev/null
-  done
+  local dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+  [ -n "$(ls -A "$BACKUP" 2>/dev/null)" ] && mkdir -p "$dir" && mv "$BACKUP"/* "$dir"/ 2>/dev/null
 }
 
-log "found iPad $DEVICE; building with a fresh certificate (signing was: $(describe))"
+log "found iPad $DEVICE; building with a fresh certificate (signing was: $(describe); set aside $REMOVED cached certificate(s))"
 command -v xcodegen >/dev/null && xcodegen >/dev/null 2>&1
 BUILD="$STATE/build"
+# Start from nothing: an up-to-date old build would be reused as is, with its old certificate still inside.
+rm -rf "$BUILD"
 if ! xcodebuild build -scheme Venus -configuration Release -destination "id=$DEVICE" \
       -allowProvisioningUpdates -derivedDataPath "$BUILD" >"$STATE/build.log" 2>&1; then
   restore_profiles

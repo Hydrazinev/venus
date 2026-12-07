@@ -40,4 +40,23 @@ final class PlayerScriptTests: XCTestCase {
         XCTAssertTrue(js.contains("visibilityState"))
         XCTAssertTrue(js.contains("visibilitychange"))
     }
+
+    func testPlayAndPauseFallBackToTheVideoWhenThePageHasNoPlayerBar() {
+        XCTAssertTrue(PlayerScript.javaScript(for: .play).contains("v.play()"))
+        XCTAssertTrue(PlayerScript.javaScript(for: .pause).contains("v.pause()"))
+    }
+
+    func testNextAndPreviousFallBackToExactLabelsOutsideThePlayerBar() {
+        let next = PlayerScript.javaScript(for: .next)
+        XCTAssertTrue(next.contains("[aria-label=\"Next\"]"))
+        XCTAssertTrue(next.contains("|| document.querySelector('.next-button, [aria-label=\"Next\"]')"))
+        XCTAssertTrue(next.contains("v.currentTime = v.duration"))
+        XCTAssertTrue(PlayerScript.javaScript(for: .previous).contains("v.currentTime = 0"))
+    }
+
+    func testObserverFallsBackToTheMediaSessionAndReportsLayoutWithoutBar() {
+        let js = PlayerScript.stateObserver
+        XCTAssertTrue(js.contains("mediaSession"))
+        XCTAssertTrue(js.contains("layout"))
+    }
 }

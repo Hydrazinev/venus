@@ -11,8 +11,12 @@ struct RecordView: View {
     var onRollStart: () -> Void = {}
     var onRoll: (Double) -> Void = { _ in }         // degrees turned since the last touch (clockwise positive)
     var onRollEnd: () -> Void = {}
+    var onRollCancel: () -> Void = {}               // it turned out to be a flick, not a roll
+    var onFlick: (PlaybackCommand) -> Void = { _ in }   // a quick flick across the record: change song
     @State private var clock = SpinClock()
     @State private var lastTouch: CGPoint?
+    @State private var touchBegan: Date?
+    @State private var rolled = 0.0                  // degrees turned during this touch, to put back after a flick
     @Environment(\.rollTravel) private var rollTravel      // sideways travel during a song change
 
     var body: some View {
@@ -43,17 +47,30 @@ struct RecordView: View {
                 if let previous = lastTouch {
                     let delta = AngleDelta.between(previous: previous, current: value.location, center: center)
                     clock.nudge(delta)
+                    rolled += delta
                     onRoll(delta)
                 } else {
                     clock.holding = true               // the record stops under the finger
+                    touchBegan = Date()
+                    rolled = 0
                     onRollStart()
                 }
                 lastTouch = value.location
             }
-            .onEnded { _ in
+            .onEnded { value in
+                let elapsed = touchBegan.map { Date().timeIntervalSince($0) } ?? .nan
                 lastTouch = nil
+                touchBegan = nil
                 clock.holding = false                  // and spins up again from where it was left
-                onRollEnd()
+                if let flick = SwipeNavigation.flickCommand(translation: value.translation, duration: elapsed) {
+                    clock.nudge(-rolled)               // it was a flick: put the record back where it was
+                    rolled = 0
+                    onRollCancel()
+                    onFlick(flick)
+                } else {
+                    rolled = 0
+                    onRollEnd()
+                }
             }
     }
 

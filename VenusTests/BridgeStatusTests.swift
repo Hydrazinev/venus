@@ -14,4 +14,8 @@ final class BridgeStatusTests: XCTestCase {
     func testBarPresentAndSignedInMeansReady() {
         XCTAssertEqual(BridgeStatus.evaluate(["hasBar": true, "signInVisible": false]), .ready)
     }
+
+    func testSongFromMediaSessionCountsAsReadableWhenThereIsNoBar() {
+        XCTAssertEqual(BridgeStatus.evaluate(["hasBar": false, "source": "media", "signInVisible": false]), .ready)
+    }
 }

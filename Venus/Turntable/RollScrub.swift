@@ -19,12 +19,16 @@ enum AngleDelta {
 /// Turning the record by hand to move through the song: clockwise goes forward, the other way goes back.
 struct RollScrub: Equatable {
     let duration: TimeInterval
+    private(set) var startSeconds: TimeInterval
     private(set) var seconds: TimeInterval
 
     init(startSeconds: TimeInterval, duration: TimeInterval) {
         self.duration = duration.isFinite && duration > 0 ? duration : 0
+        self.startSeconds = 0
         seconds = 0
-        seconds = clamped(startSeconds.isFinite ? startSeconds : 0)
+        let start = clamped(startSeconds.isFinite ? startSeconds : 0)
+        self.startSeconds = start
+        seconds = start
     }
 
     /// One full turn of the record is a sixteenth of the song: easy to aim, yet the whole song is within reach.
@@ -37,6 +41,9 @@ struct RollScrub: Equatable {
         guard degrees.isFinite else { return }
         seconds = clamped(seconds + degrees / 360 * Self.secondsPerTurn(duration: duration))
     }
+
+    /// True once the record has really been turned (more than a second of song), not just touched or wiggled.
+    var isMoving: Bool { abs(seconds - startSeconds) >= 1 }
 
     /// How far through the song (0...1).
     var progress: Double { duration > 0 ? seconds / duration : 0 }

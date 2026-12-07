@@ -45,7 +45,9 @@ struct TurntableScreen<Player: PlayerSource>: View {
                                        isSpinning: state.isSpinning,
                                        onRollStart: startRoll,
                                        onRoll: { roll?.rotate(byDegrees: $0) },
-                                       onRollEnd: finishRoll)
+                                       onRollEnd: finishRoll,
+                                       onRollCancel: { roll = nil },
+                                       onFlick: changeSong)
                                 .frame(width: side * 0.98, height: side * 0.98)
                         }
                         .id(trackKey)
@@ -63,11 +65,7 @@ struct TurntableScreen<Player: PlayerSource>: View {
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-            if let command = SwipeNavigation.command(for: value.translation) {
-                direction = command == .next ? 1 : -1
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                player.send(command)
-            }
+            if let command = SwipeNavigation.command(for: value.translation) { changeSong(command) }
         })
         .onAppear { state.apply(player.nowPlaying) }
         .onChange(of: player.nowPlaying) { _, new in
@@ -123,7 +121,7 @@ struct TurntableScreen<Player: PlayerSource>: View {
 
     /// The time you would jump to, shown while the record is being turned.
     @ViewBuilder private var scrubBubble: some View {
-        if let roll {
+        if let roll, roll.isMoving {
             Text("\(ClockTime.format(roll.seconds)) / \(ClockTime.format(duration))")
                 .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white)
@@ -132,6 +130,13 @@ struct TurntableScreen<Player: PlayerSource>: View {
                 .padding(.top, 28)
                 .transition(.opacity)
         }
+    }
+
+    /// Next or previous song: the old record and sleeve roll out the way you swiped, the new ones roll in.
+    private func changeSong(_ command: PlaybackCommand) {
+        direction = command == .next ? 1 : -1
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        player.send(command)
     }
 
     private func startRoll() {

@@ -63,7 +63,9 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
     func send(_ command: PlaybackCommand) {
         // Nothing is loaded yet, only the remembered record is on show: playing means reopening it.
         if command == .play, let point = restored { resume(point); return }
-        webView.evaluateJavaScript(PlayerScript.javaScript(for: command), completionHandler: nil)
+        webView.evaluateJavaScript(PlayerScript.javaScript(for: command)) { result, error in
+            Diag.log("command \(command) -> \(error.map { "ERROR " + $0.localizedDescription } ?? String(describing: result ?? "nil"))")
+        }
     }
 
     // MARK: Resume where you left off
@@ -138,6 +140,7 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
         artwork = image
         palette = ArtworkPalette.from(image)
         gate.didCommit(np)
+        Diag.log("display: new song committed (cover \(image == nil ? "missing" : "ready"))")
     }
 
     private func fetchArtworkIfNeeded(_ url: URL?) {
@@ -176,6 +179,22 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
 
     func reload() { webView.load(URLRequest(url: Self.home)) }
 
+    private var lastLogged = Date.distantPast
+    private var lastLoggedParsed: Bool?
+
+    /// At most one line a second (or at once when "could read the song" flips), never with a title.
+    private func logPayload(_ payload: [String: Any], parsed: NowPlaying?) {
+        let flipped = lastLoggedParsed != (parsed != nil)
+        guard flipped || Date().timeIntervalSince(lastLogged) >= 1 else { return }
+        lastLogged = Date(); lastLoggedParsed = parsed != nil
+        let video = payload["video"] as? [String: Any]
+        let title = (payload["title"] as? String)?.count ?? -1
+        if let layout = payload["layout"] as? [String: Any] { Diag.log("no player bar; page has \(layout)") }
+        Diag.log("page: bar=\(payload["hasBar"] ?? "?") src=\(payload["source"] ?? "?") path=\(payload["path"] ?? "?") titleChars=\(title) dur=\(video?["duration"] ?? "nil") "
+               + "paused=\(video?["paused"] ?? "nil") hasId=\(payload["videoId"] is String) | "
+               + "parsed=\(parsed != nil) restored=\(restored != nil) pending=\(pendingResume != nil) track=\(track != nil) status=\(status)")
+    }
+
     nonisolated func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let payload = message.body as? [String: Any] else { return }
         Task { @MainActor in
@@ -183,6 +202,7 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
             let parsed = NowPlayingParser.parse(payload)
             currentVideoId = payload["videoId"] as? String
             currentListId = payload["listId"] as? String
+            logPayload(payload, parsed: parsed)
             if parsed != nil { restored = nil; nowPlaying = parsed }
             else if restored == nil { nowPlaying = nil }       // else keep showing the remembered record
             if let np = parsed { advanceDisplay(np); stepResume(np); maybeSave(np) }
