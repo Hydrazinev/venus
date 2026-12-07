@@ -35,7 +35,7 @@ Swift 5.9+, SwiftUI, WebKit (`WKWebView` hosting music.youtube.com), AVFoundatio
 - The YouTube Music integration is unofficial. Base selectors and page behavior on REA observations (browser tools on music.youtube.com), recorded in the notes file; mark observed vs inferred. Parsers must return nil / show an error state, never crash, when the page changes.
 - Use REA (`reverse-engineer-anything` skill) for YouTube Music page analysis only. Skip it for ordinary source analysis.
 - TDD for pure logic (parsers, state, stores, exporters); UI is checked manually against the screenshots.
-- The repo lives on GitHub as a **private** repo, (remote `origin`, branch `main`), created 2026-10-18 with the owner's approval. Push only when the owner asks. Never make it public without asking first. History was rewritten so every commit uses the GitHub no-reply address; keep it that way (check `git log --format=%ae | sort -u` before any push). Never push anywhere else.
+- The repo lives on GitHub (remote `origin`, branch `main`), created 2026-10-18 and made **public** on 2026-12-06 with the owner's approval (it is shown to recruiters, so the README is written for them). Push only when the owner asks. Never push anywhere else. History was rewritten so every commit uses the GitHub no-reply address; keep it that way (check `git log --format=%ae | sort -u` before any push). 
 
 ## Process
 - Superpowers workflow: spec → plan → implement task by task (Native execution recommended) → whole-branch review.
