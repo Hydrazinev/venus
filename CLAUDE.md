@@ -26,7 +26,7 @@ Swift 5.9+, SwiftUI, WebKit (`WKWebView` hosting music.youtube.com), AVFoundatio
 ## Commands
 - Generate project: `xcodegen`
 - Test: `xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'`
-- Real-iPad runs are done by the owner from Xcode (or `scripts/refresh-ipad.sh --force`). Preview the UI without YouTube Music: launch args `-demo`, `-demoCover dark|light|vivid`, `-demoPlaying YES`, `-demoTitle`, `-demoArtist`.
+- Real-iPad runs are done by the owner from Xcode (or `scripts/refresh-ipad.sh --force`). Preview the UI without YouTube Music: launch args `-demo`, `-demoCover dark|light|vivid`, `-demoPlaying YES`, `-demoTitle`, `-demoArtist`, `-demoTour YES` (cycles three made-up songs; used for the README GIF). Simulator demo settings persist in the app's defaults, so pass `-demoTitle`/`-demoArtist` explicitly when recording to avoid a stale real song name.
 
 ## Rules
 - No paid-account features (no TestFlight, App Store, or anything needing the $99 program). Check capabilities work with a free Apple ID.

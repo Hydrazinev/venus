@@ -4,12 +4,14 @@
 
 **A vinyl record player for your iPad that plays your own YouTube Music account.** Pick a song and it turns into a spinning record whose color, texture and backdrop come from the album cover. Drop the needle to play, swipe the record to change songs, and turn it by hand to move through the song.
 
+<p align="center"><img src="docs/images/turntable-tour.gif" width="640" alt="The record changes style with each song: pink splatter, black, then white marble"></p>
+
 <p align="center">
   <img src="docs/images/turntable-vivid.jpg" width="32%" alt="A colorful cover gives a splatter record">
   <img src="docs/images/turntable-dark.jpg" width="32%" alt="A dark cover gives a black record">
   <img src="docs/images/turntable-light.jpg" width="32%" alt="A light cover gives a white marble record">
 </p>
-<p align="center"><sub>The same song on three kinds of cover: colorful, dark and light. Screenshots from the iPad simulator in demo mode.</sub></p>
+<p align="center"><sub>Three kinds of cover: colorful, dark and light. Recorded in the iPad simulator in demo mode, with made-up songs.</sub></p>
 
 > Built with AI assistance (Claude Code) under my direction. The design decisions below are mine to explain; the code was written with help, reviewed, and covered by tests.
 
@@ -50,7 +52,7 @@ scripts/           Re-signing every 7 days: refresh-ipad.sh and an hourly Launch
 
 ## Testing
 
-198 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music.
+198 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music (`-demoTour YES` plays through three made-up songs, which is how the GIF above was recorded).
 
 ```bash
 xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
@@ -78,3 +80,7 @@ Swift, SwiftUI, WebKit, AVFoundation, XCTest, XcodeGen. Shell scripts and a Laun
 
 - Not made by or connected to YouTube, Google or MD Vinyl. The look is inspired by MD Vinyl and recreated from scratch; none of its code or assets are used.
 - Please don't publish this app under a name that suggests it comes from YouTube, Google or MD Vinyl. It is meant for your own use, with your own account.
+
+## License
+
+Code: [MIT](LICENSE).
