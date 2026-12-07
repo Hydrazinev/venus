@@ -179,6 +179,15 @@ final class MusicBridge: NSObject, ObservableObject, PlayerSource, WKScriptMessa
 
     func reload() { webView.load(URLRequest(url: Self.home)) }
 
+    /// Opens Google's sign-in for YouTube Music in this web view (where the sign-in has to live).
+    func startSignIn() {
+        webView.evaluateJavaScript(SignInLink.readScript) { [weak self] result, _ in
+            Task { @MainActor in
+                self?.webView.load(URLRequest(url: SignInLink.resolve(found: result as? String)))
+            }
+        }
+    }
+
     private var lastLogged = Date.distantPast
     private var lastLoggedParsed: Bool?
 

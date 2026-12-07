@@ -55,7 +55,7 @@ To avoid even that, `scripts/refresh-ipad.sh --force` rebuilds and reinstalls Ve
 
 ## Using it
 
-- **First time:** open the library (it starts there). If asked, tap **⋯ → YouTube Music account…** and sign in to your own account, then tap **Done**.
+- **First time:** Venus shows its welcome screen. Tap **Sign in with Google** and sign in on Google's own pages (email, password, any verification). You land back on the turntable. Later, **⋯ → YouTube Music account…** opens YouTube Music itself, for example to switch accounts.
 - **For you:** your own YouTube Music recommendations. Tap a song to play it, or an album or playlist to see its songs and pick one.
 - **Search:** the magnifying glass, then type and press Search.
 - **Turntable:** tap the **tonearm** to play or pause. **Swipe left** for the next song and **right** for the previous. The stack button at the top-left goes back to the library.

@@ -21,6 +21,8 @@ Evidence IDs: list_browser_targets `ev_c21b08c1…` (free account, home), `ev_49
 - Time text: `.time-info` reads `m:ss / m:ss`. Progress: `#progress-bar` is a `tp-yt-paper-slider` with `aria-valuenow`/`aria-valuemax` in whole seconds.
 - Controls: `#play-pause-button` (title/aria-label `Pause` while playing), `.next-button`, `.previous-button`. Bar `aria-label` is `Player bar`.
 
+- Sign-in link (observed 2026-12-07, signed out, desktop Chromium): the header's "Sign in" is `a[href*="accounts.google.com/ServiceLogin"]` with `ltmpl=music&service=youtube&passive=true&continue=https://www.youtube.com/signin?action_handle_signin=true&app=desktop&next=https://music.youtube.com/`. Opening it lands on Google's `v3/signin/identifier` (email) step. Venus's welcome screen reads this link from the page and falls back to a saved copy (`SignInLink`).
+
 ## Inferred (not yet confirmed)
 - `has-av-switcher` / Song–Video switch is Premium-related.
 - Artwork can be upscaled by editing the `=w60-h60` size suffix (not yet verified).

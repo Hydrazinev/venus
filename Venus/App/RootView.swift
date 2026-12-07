@@ -6,6 +6,7 @@ struct RootView: View {
     @StateObject private var demo = DemoPlayer()
     @State private var useDemo = ProcessInfo.processInfo.arguments.contains("-demo")
     @State private var manualWeb = false
+    @State private var signingIn = false            // on Google's sign-in pages, started from the welcome screen
     // Start on the library, unless there is a record to pick up again (then on the turntable).
     @State private var showLibrary = !ProcessInfo.processInfo.arguments.contains("-demo") && ResumeStore().load() == nil
     @StateObject private var library = LibraryLoader()
@@ -17,6 +18,9 @@ struct RootView: View {
         content
             .animation(.smooth(duration: 0.4), value: showLibrary)
             .animation(.smooth(duration: 0.3), value: showWeb)
+            .animation(.smooth(duration: 0.4), value: showWelcome)
+            // Google sends you back to YouTube Music once you are in: then the turntable takes over.
+            .onChange(of: bridge.status) { _, status in if status == .ready { signingIn = false } }
             .onChange(of: scenePhase) { _, phase in if phase != .active { bridge.persistSession(); bridge.saveResumeNow() } }
     }
 
@@ -64,6 +68,14 @@ struct RootView: View {
                     .transition(.opacity)
             }
 
+            // Signed out: Venus's own welcome instead of YouTube Music's homepage.
+            if showWelcome {
+                WelcomeScreen(palette: bridge.palette,
+                              onSignIn: { signingIn = true; bridge.startSignIn() },
+                              onDemo: { useDemo = true })
+                    .transition(.opacity)
+            }
+
             if showWeb { webControls }
         }
     }
@@ -87,11 +99,16 @@ struct RootView: View {
     private var webControls: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text(bridge.status == .signedOut ? "Sign in to YouTube Music" : "YouTube Music")
+                Text(signingIn ? "Sign in with Google" : "YouTube Music")
                     .font(.headline).foregroundStyle(.white)
                 Spacer()
-                Button("Use demo") { useDemo = true }.buttonStyle(.bordered).tint(.white)
-                Button("Done") { manualWeb = false }.buttonStyle(.borderedProminent)
+                if signingIn {
+                    // Back to the welcome screen (the page returns to YouTube Music, still signed out).
+                    Button("Cancel") { signingIn = false; bridge.reload() }.buttonStyle(.bordered).tint(.white)
+                } else {
+                    Button("Use demo") { useDemo = true }.buttonStyle(.bordered).tint(.white)
+                    Button("Done") { manualWeb = false }.buttonStyle(.borderedProminent)
+                }
             }
             .padding(.horizontal, 16)
             .frame(height: Self.webBarHeight)
@@ -100,7 +117,9 @@ struct RootView: View {
         }
     }
 
-    private var showWeb: Bool { !useDemo && (bridge.status == .signedOut || manualWeb) }
+    /// The web view is shown only for Google's sign-in pages, or when you open YouTube Music yourself.
+    private var showWeb: Bool { !useDemo && (signingIn || manualWeb) }
+    private var showWelcome: Bool { !useDemo && bridge.status == .signedOut && !signingIn && !manualWeb }
 
     @ViewBuilder private var statusOverlay: some View {
         if bridge.status == .unreadable && bridge.nowPlaying == nil {

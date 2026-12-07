@@ -7,3 +7,4 @@ graphify-out/
 Config/Local.xcconfig
 # a personal audio file, not part of the project
 vinyl-noise.mp3
+.playwright-mcp/
