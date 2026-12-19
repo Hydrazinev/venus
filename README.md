@@ -34,7 +34,7 @@ Venus/Player/      MusicBridge (the web view and its message channel), PlayerScr
 Venus/Turntable/   Record, tonearm, spin physics, flick vs. turn gestures, the record-and-sleeve roll
 Venus/Library/     "For you", playlists, song lists and search, each read by its own hidden web view
 Shared/            Cover colors to record style and background
-VenusTests/        198 XCTest tests
+VenusTests/        213 XCTest tests
 scripts/           One-command install (bootstrap.sh, install.sh) and re-signing every 7 days (refresh-ipad.sh, an hourly LaunchAgent)
 ```
 
@@ -51,7 +51,7 @@ scripts/           One-command install (bootstrap.sh, install.sh) and re-signing
 
 ## Testing
 
-198 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music (`-demoTour YES` plays through three made-up songs, which is how the GIF above was recorded).
+213 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music (`-demoTour YES` plays through three made-up songs, which is how the GIF above was recorded).
 
 ```bash
 xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
