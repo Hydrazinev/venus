@@ -4,13 +4,11 @@
 
 **A vinyl record player for your iPad that plays your own YouTube Music account.** Pick a song and it turns into a spinning record whose color, texture and backdrop come from the album cover. Drop the needle to play, swipe the record to change songs, and turn it by hand to move through the song.
 
-<p align="center"><img src="docs/images/turntable-tour.gif" width="640" alt="Flick the record and the next song rolls in: the whole screen changes to its own colors"></p>
-
 <p align="center">
   <img src="docs/images/ipad-wildflower.jpg" width="49%" alt="Venus on iPad playing Wildflower by Billie Eilish: a dark blue cover gives a bold blue record on an olive sunburst background">
   <img src="docs/images/ipad-hate-that-i-made-you-love-me.jpg" width="49%" alt="Venus on iPad playing hate that i made you love me by Ariana Grande: a black-and-white cover gives a white record on a green background">
 </p>
-<p align="center"><sub>On a real iPad with YouTube Music: the label and background take their colors from each cover. The GIF above is cut from the project's demo film.</sub></p>
+<p align="center"><sub>On a real iPad with YouTube Music: the label and background take their colors from each cover.</sub></p>
 
 > Built with AI assistance (Claude Code) under my direction. The design decisions below are mine to explain; the code was written with help, reviewed, and covered by tests.
 
@@ -51,7 +49,7 @@ scripts/           One-command install (bootstrap.sh, install.sh) and re-signing
 
 ## Testing
 
-213 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music (`-demoTour YES` plays through three made-up songs, which is how the GIF above was recorded).
+213 XCTest tests cover the logic that can be tested without a device: the now-playing parser, the injected script's commands, the display gate, gesture classification, spin physics, resume, cover colors to record style, library parsing and the privacy rules (which hosts covers may be loaded from). The UI was checked by hand on a real iPad, and `-demo` launch arguments preview the turntable without YouTube Music (`-demoTour YES` plays through three made-up songs).
 
 ```bash
 xcodebuild test -scheme Venus -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
