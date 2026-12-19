@@ -19,6 +19,7 @@ struct TrackListScreen: View {
             .foregroundStyle(.white).padding(16)
             content
         }
+        .font(VenusType.text(17))
     }
 
     @ViewBuilder private var content: some View {
@@ -45,11 +46,11 @@ struct TrackListScreen: View {
                         .frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 8))
                         .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(detail.title.isEmpty ? item.title : detail.title).font(.system(size: 24, weight: .bold)).lineLimit(2)
-                        Text("\(detail.tracks.count) songs").font(.system(size: 14)).opacity(0.8)
+                        Text(detail.title.isEmpty ? item.title : detail.title).font(VenusType.display(26)).lineLimit(2)
+                        Text("\(detail.tracks.count) songs").font(VenusType.text(14)).opacity(0.8)
                         if let first = detail.tracks.first {
                             Button { onPlay(first) } label: {
-                                Label("Play all", systemImage: "play.fill").font(.system(size: 15, weight: .semibold))
+                                Label("Play all", systemImage: "play.fill").font(VenusType.text(15, strong: true))
                                     .padding(.horizontal, 18).padding(.vertical, 10).background(.white, in: Capsule()).foregroundStyle(.black)
                             }
                         }
@@ -70,14 +71,14 @@ struct TrackListScreen: View {
 
     private func row(_ track: AlbumTrack, fallbackNumber: Int) -> some View {
         HStack(spacing: 14) {
-            Text(track.number ?? "\(fallbackNumber)").font(.system(size: 14, weight: .medium)).opacity(0.7)
+            Text(track.number ?? "\(fallbackNumber)").font(VenusType.text(14, strong: true)).opacity(0.7)
                 .frame(width: 30, alignment: .trailing)
             VStack(alignment: .leading, spacing: 3) {
-                Text(track.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                if !track.subtitle.isEmpty { Text(track.subtitle).font(.system(size: 13)).opacity(0.75).lineLimit(1) }
+                Text(track.title).font(VenusType.text(16, strong: true)).lineLimit(1)
+                if !track.subtitle.isEmpty { Text(track.subtitle).font(VenusType.text(13)).opacity(0.75).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            Text(track.duration).font(.system(size: 13)).opacity(0.7)
+            Text(track.duration).font(VenusType.text(13)).opacity(0.7)
         }
         .foregroundStyle(.white).padding(.horizontal, 24).padding(.vertical, 10).contentShape(Rectangle())
     }

@@ -29,39 +29,52 @@ struct TurntableScreen<Player: PlayerSource>: View {
     var body: some View {
         let track = player.track
         let trackKey = (track?.title ?? "") + "|" + (track?.artist ?? "")
-        ZStack {
-            background
-            VStack(spacing: 24) {
-                GeometryReader { geo in
-                    let side = min(geo.size.height * 0.97, geo.size.width / 1.84)
-                    HStack(spacing: -side * 0.22) {
-                        // On a song change the old sleeve and record roll out one way while the new ones roll in
-                        // from the other. A ZStack lets the two sets overlap instead of pushing each other aside.
-                        ZStack {
-                        HStack(spacing: -side * 0.22) {
-                            sleeve(side: side * 1.08)
-                            RecordView(title: track?.title ?? "Choose music", artist: track?.artist ?? "",
-                                       style: RecordStyle.make(from: player.palette),
-                                       isSpinning: state.isSpinning,
-                                       onRollStart: startRoll,
-                                       onRoll: { roll?.rotate(byDegrees: $0) },
-                                       onRollEnd: finishRoll,
-                                       onRollCancel: { roll = nil },
-                                       onFlick: changeSong)
-                                .frame(width: side * 0.98, height: side * 0.98)
-                        }
-                        .id(trackKey)
-                        .transition(.roll(direction: direction, distance: RollMotion.distance(forScreenWidth: geo.size.width)))
-                        }
-                        TonearmView(needleDown: state.needleDown, progress: displayProgress, onToggle: toggleNeedle)
-                            .frame(width: side * 0.22, height: side * 0.98)
-                            .padding(.leading, side * 0.04)
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .animation(smooth, value: trackKey)
+        let seed = PosterPattern.seed(for: track.map { $0.title + "|" + $0.artist } ?? "Venus")
+        let colors = PosterColors.make(from: player.palette, seed: seed)
+        let patternKey = "\(seed)-\(player.palette.key)"
+        GeometryReader { geo in
+            let full = CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                              height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
+            let layout = PosterLayout(size: full), r = layout.radius
+            ZStack {
+                colors.paper.color.animation(.easeInOut(duration: 0.9), value: player.palette.key)
+                ZStack {
+                    PosterPatternView(kind: PosterPattern.kind(forSeed: seed), seed: seed, ink: colors.pattern.color,
+                                      center: layout.center, radius: r)
+                        .id(patternKey).transition(.opacity)
                 }
+                .animation(.easeInOut(duration: 0.9), value: patternKey)
+                // On a song change the old record and cover roll out one way while the new ones roll in from the other.
+                ZStack {
+                    ZStack {
+                    sleeve(side: layout.sleeveSide, colors: colors)
+                        .position(layout.sleeveCenter)
+                    RecordView(title: track?.title ?? "Choose music", artist: track?.artist ?? "", colors: colors,
+                               isSpinning: state.isSpinning, titleSpan: layout.titleSpan,
+                               onRollStart: startRoll,
+                               onRoll: { roll?.rotate(byDegrees: $0) },
+                               onRollEnd: finishRoll,
+                               onRollCancel: { roll = nil },
+                               onFlick: changeSong)
+                        .frame(width: r * 2, height: r * 2)
+                        .position(layout.center)
+                    }
+                        .id(trackKey)
+                        .transition(.roll(direction: direction, distance: full.width))
+                }
+                .animation(smooth, value: trackKey)
+                TonearmView(radius: r, color: colors.arm.color, needleDown: state.needleDown, progress: displayProgress, onToggle: toggleNeedle)
+                    .position(x: layout.center.x + ArmGeometry.pivot.x * r, y: layout.center.y + ArmGeometry.pivot.y * r)
+                Text(track?.artist ?? "")
+                    .font(VenusType.display(34)).lineLimit(2).minimumScaleFactor(0.6)
+                    .foregroundStyle(colors.paperText.color)
+                    .frame(width: full.width > full.height ? full.width * 0.2 : full.width * 0.6, height: 76, alignment: .topLeading)
+                    .position(x: 76 + (full.width > full.height ? full.width * 0.1 : full.width * 0.3), y: geo.safeAreaInsets.top + 16 + 38)
+                    .allowsHitTesting(false)
             }
-            .padding(24)
+            .frame(width: full.width, height: full.height)
+            .clipped()
+            .ignoresSafeArea()
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { value in
@@ -75,55 +88,36 @@ struct TurntableScreen<Player: PlayerSource>: View {
         .overlay(alignment: .top) { scrubBubble }
     }
 
-    /// A spotlight behind the record over a gradient, with darker edges. Crossfades between songs.
-    private var background: some View {
-        let b = TurntableBackdrop.make(from: player.palette)
-        return GeometryReader { geo in
-            ZStack {
-                LinearGradient(colors: [b.top.color, b.bottom.color], startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [b.glow.color.opacity(0.60), .clear], center: UnitPoint(x: 0.72, y: 0.20),
-                               startRadius: 0, endRadius: max(geo.size.width, geo.size.height) * 0.62)
-                RadialGradient(colors: [.clear, .black.opacity(0.38)], center: .center,
-                               startRadius: min(geo.size.width, geo.size.height) * 0.35,
-                               endRadius: max(geo.size.width, geo.size.height) * 0.75)
-            }
-        }
-        .id(player.palette.key)
-        .transition(.opacity)
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.9), value: player.palette.key)
+    /// The app's own cover until something is loaded; nothing while a song's cover is on its way.
+    private var cover: UIImage? {
+        player.artwork ?? (player.track == nil ? UIImage(named: "DefaultCover") : nil)
     }
 
-    /// Cover art crossfades when the image arrives after the song changes.
-    @ViewBuilder private func sleeve(side: CGFloat) -> some View {
+    /// The album cover, whole and still, with a dark edge and a soft shadow, lying behind the record. Crossfades when its image arrives late.
+    private func sleeve(side: CGFloat, colors: PosterColors) -> some View {
         ZStack {
-            if let art = player.artwork {
-                Image(uiImage: art).resizable().scaledToFill()
-                    .id(ObjectIdentifier(art))
-                    .transition(.opacity)
-            } else if player.track == nil {
-                // Nothing loaded yet: show the app's own cover.
-                Image("DefaultCover").resizable().scaledToFill().transition(.opacity)
-            } else {
-                LinearGradient(colors: [player.palette.bottom.color, player.palette.top.color],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .transition(.opacity)
+            colors.record.color
+            if let cover {
+                Image(uiImage: cover).resizable().scaledToFill()
+                    .id(ObjectIdentifier(cover)).transition(.opacity)
             }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.6), lineWidth: 4))      // sleeve edge
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.white.opacity(0.10), lineWidth: 1).padding(3))
-        .rotationEffect(.degrees(-2.6))                                                                // casually laid down
-        .shadow(color: .black.opacity(0.45), radius: 22, x: 4, y: 14)
-        .animation(.easeInOut(duration: 0.5), value: player.artwork.map(ObjectIdentifier.init))
+        .clipShape(RoundedRectangle(cornerRadius: side * 0.012))
+        .overlay(RoundedRectangle(cornerRadius: side * 0.012).stroke(Color.black.opacity(0.55), lineWidth: 3))      // the sleeve's edge
+        .overlay(RoundedRectangle(cornerRadius: side * 0.012).stroke(Color.white.opacity(0.10), lineWidth: 1).padding(4))
+        .shadow(color: .black.opacity(0.42), radius: 22, x: 4, y: 14)
+        .rotationEffect(.degrees(-2.6))                         // casually laid down
+        .contentShape(Rectangle())                              // a swipe that starts here changes the song
+        .animation(.easeInOut(duration: 0.5), value: cover.map(ObjectIdentifier.init))
+        .accessibilityHidden(true)
     }
 
     /// The time you would jump to, shown while the record is being turned.
     @ViewBuilder private var scrubBubble: some View {
         if let roll, roll.isMoving {
             Text("\(ClockTime.format(roll.seconds)) / \(ClockTime.format(duration))")
-                .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                .font(VenusType.text(22, strong: true).monospacedDigit())
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18).padding(.vertical, 10)
                 .background(.black.opacity(0.45), in: Capsule())

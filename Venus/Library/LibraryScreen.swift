@@ -21,7 +21,7 @@ struct LibraryScreen: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [palette.top.color, palette.bottom.color], startPoint: .topTrailing, endPoint: .bottomLeading)
+            PosterColors.make(from: palette, allowNight: false).record.color
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 header
@@ -39,6 +39,7 @@ struct LibraryScreen: View {
                     .transition(.opacity)
             }
         }
+        .font(VenusType.text(17))
         .animation(.smooth(duration: 0.3), value: detailItem?.id)
         .onAppear { loader.refresh() }
     }
@@ -72,12 +73,8 @@ struct LibraryScreen: View {
                 .background(.black.opacity(0.3), in: Capsule())
                 Button("Cancel") { searching = false; query = ""; searchLoader.clear() }
             } else {
-                Spacer()
-                Picker("", selection: $tab) {
-                    Text("For you").tag(Tab.forYou)
-                    Text("Playlists").tag(Tab.playlists)
-                }
-                .pickerStyle(.segmented).frame(width: 260)
+                tabButton("For you", .forYou)
+                tabButton("Playlists", .playlists)
                 if loader.phase == .loading && !loader.shelves.isEmpty { ProgressView().tint(.white) }   // refreshing
                 Spacer()
                 Button { searching = true; searchFocused = true } label: {
@@ -94,6 +91,15 @@ struct LibraryScreen: View {
             }
         }
         .foregroundStyle(.white).padding(16)
+    }
+
+    private func tabButton(_ title: String, _ value: Tab) -> some View {
+        Button { tab = value } label: {
+            Text(title).font(VenusType.display(26)).opacity(tab == value ? 1 : 0.5)
+                .padding(.horizontal, 6).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == value ? .isSelected : [])
     }
 
     @ViewBuilder private var content: some View {
@@ -142,8 +148,8 @@ struct LibraryScreen: View {
             CoverImage(item: item)
                 .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                Text(item.subtitle).font(.system(size: 13)).opacity(0.75).lineLimit(1)
+                Text(item.title).font(VenusType.text(16, strong: true)).lineLimit(1)
+                Text(item.subtitle).font(VenusType.text(13)).opacity(0.75).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
@@ -161,7 +167,7 @@ struct LibraryScreen: View {
                 VStack(alignment: .leading, spacing: 26) {
                     ForEach(loader.shelves) { shelf in
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(shelf.title).font(.system(size: 20, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 24)
+                            Text(shelf.title).font(VenusType.display(22)).foregroundStyle(.white).padding(.horizontal, 24)
                             shelfRow(shelf)
                         }
                     }
@@ -175,7 +181,7 @@ struct LibraryScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 16) {
                 ForEach(shelf.items) { item in
-                    Button { open(item) } label: { cover(item, size: 190) }
+                    Button { open(item) } label: { cover(item, size: 190, alignment: .leading) }
                         .buttonStyle(.plain)
                         .scrollTransition(.interactive, axis: .horizontal) { view, phase in
                             view.scaleEffect(phase.isIdentity ? 1 : 0.94).opacity(phase.isIdentity ? 1 : 0.85)
@@ -228,18 +234,18 @@ struct LibraryScreen: View {
         }
     }
 
-    private func cover(_ item: LibraryItem, size: CGFloat) -> some View {
+    private func cover(_ item: LibraryItem, size: CGFloat, alignment: HorizontalAlignment = .center) -> some View {
         VStack(spacing: 8) {
             CoverImage(item: item)
-                .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 3))
                 .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
-            VStack(spacing: 2) {
-                Text(item.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+            VStack(alignment: alignment, spacing: 2) {
+                Text(item.title).font(VenusType.text(15, strong: true)).foregroundStyle(.white).lineLimit(1)
                 if !item.subtitle.isEmpty {
-                    Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    Text(item.subtitle).font(VenusType.text(12)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 }
             }
-            .frame(width: size)
+            .frame(width: size, alignment: Alignment(horizontal: alignment, vertical: .center))
         }
         .contentShape(Rectangle())          // the whole tile is tappable, even while its cover is loading
     }
@@ -253,8 +259,8 @@ struct LibraryScreen: View {
                     }
                     .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(np.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                        Text(np.artist).font(.system(size: 13)).opacity(0.8).lineLimit(1)
+                        Text(np.title).font(VenusType.text(15, strong: true)).lineLimit(1)
+                        Text(np.artist).font(VenusType.text(13)).opacity(0.8).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }

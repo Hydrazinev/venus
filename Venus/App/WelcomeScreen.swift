@@ -3,7 +3,6 @@ import SwiftUI
 /// Shown instead of YouTube Music's homepage when you are signed out: the turntable, and one way in.
 /// Signing in still happens on Google's own pages (email, password, verification), never in Venus's screens.
 struct WelcomeScreen: View {
-    let palette: ArtworkPalette
     var onSignIn: () -> Void
     var onDemo: () -> Void
 
@@ -27,58 +26,40 @@ struct WelcomeScreen: View {
         }
     }
 
+    private let colors = PosterColors.make(from: .from(UIImage(named: "DefaultCover")))
+
     private func turntable(side: CGFloat) -> some View {
-        HStack(spacing: -side * 0.45) {
-            Image("DefaultCover").resizable().scaledToFill()
-                .frame(width: side, height: side)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.6), lineWidth: 4))
-                .rotationEffect(.degrees(-2.6))
-                .shadow(color: .black.opacity(0.45), radius: 22, x: 4, y: 14)
-            RecordView(title: "Venus", artist: "Your music, on vinyl",
-                       style: RecordStyle.make(from: palette), isSpinning: true)
-                .frame(width: side * 0.95, height: side * 0.95)
-                .allowsHitTesting(false)
-        }
+        RecordView(title: "Venus", colors: colors, isSpinning: true)
+            .frame(width: side * 1.5, height: side * 1.5)
+            .allowsHitTesting(false)
     }
 
     private func pitch(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 16) {
             Text("Venus")
-                .font(.system(size: 56, weight: .bold, design: .rounded))
+                .font(VenusType.display(76))
             Text("Sign in to your YouTube Music account to play your own songs, playlists and recommendations on the turntable.")
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.85))
+                .font(VenusType.text(20))
+                .foregroundStyle(colors.paperText.color)
                 .multilineTextAlignment(alignment == .leading ? .leading : .center)
             Button(action: onSignIn) {
                 Text("Sign in with Google")
-                    .font(.headline)
-                    .foregroundStyle(.black)
+                    .font(VenusType.text(17, strong: true))
+                    .foregroundStyle(colors.title.color)
                     .padding(.horizontal, 28).padding(.vertical, 14)
-                    .background(.white, in: Capsule())
+                    .background(colors.record.color, in: Capsule())
             }
             .padding(.top, 8)
             Text("Google's own sign-in page opens next. You type your password there, not in Venus.")
-                .font(.footnote)
-                .foregroundStyle(.white.opacity(0.65))
+                .font(VenusType.text(13))
+                .foregroundStyle(colors.paperText.color)
                 .multilineTextAlignment(alignment == .leading ? .leading : .center)
             Button("Try the demo instead", action: onDemo)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .font(VenusType.text(15, strong: true))
+                .foregroundStyle(colors.paperText.color)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(colors.paperText.color)
     }
 
-    private func backdrop(size: CGSize) -> some View {
-        let b = TurntableBackdrop.make(from: palette)
-        return ZStack {
-            LinearGradient(colors: [b.top.color, b.bottom.color], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [b.glow.color.opacity(0.55), .clear], center: UnitPoint(x: 0.3, y: 0.3),
-                           startRadius: 0, endRadius: max(size.width, size.height) * 0.6)
-            RadialGradient(colors: [.clear, .black.opacity(0.38)], center: .center,
-                           startRadius: min(size.width, size.height) * 0.35,
-                           endRadius: max(size.width, size.height) * 0.75)
-        }
-        .ignoresSafeArea()
-    }
+    private func backdrop(size: CGSize) -> some View { colors.paper.color.ignoresSafeArea() }
 }

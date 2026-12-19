@@ -30,6 +30,7 @@ targets:
       properties:
         UILaunchScreen:
           UIColorName: LaunchBackground
+        UIAppFonts: [VenusPoster-ExtraBold.ttf, VenusText-Medium.ttf, VenusText-Bold.ttf]
   VenusTests:
     type: bundle.unit-test
     platform: iOS

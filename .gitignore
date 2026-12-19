@@ -8,3 +8,6 @@ Config/Local.xcconfig
 # a personal audio file, not part of the project
 vinyl-noise.mp3
 .playwright-mcp/
+
+# the demo video project: kept local (it holds a voice-service key file and other people's album covers)
+video/

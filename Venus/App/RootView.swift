@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var signingIn = false            // on Google's sign-in pages, started from the welcome screen
     // Start on the library, unless there is a record to pick up again (then on the turntable).
     @State private var showLibrary = !ProcessInfo.processInfo.arguments.contains("-demo") && ResumeStore().load() == nil
+        || UserDefaults.standard.bool(forKey: "demoLibrary")      // `-demoLibrary YES` previews the library
     @StateObject private var library = LibraryLoader()
     @StateObject private var search = SearchLoader()
     @StateObject private var trackList = TrackListLoader()
@@ -16,6 +17,7 @@ struct RootView: View {
 
     var body: some View {
         content
+            .statusBarHidden(!showWeb && !showLibrary)          // nothing printed over the poster
             .animation(.smooth(duration: 0.4), value: showLibrary)
             .animation(.smooth(duration: 0.3), value: showWeb)
             .animation(.smooth(duration: 0.4), value: showWelcome)
@@ -70,8 +72,7 @@ struct RootView: View {
 
             // Signed out: Venus's own welcome instead of YouTube Music's homepage.
             if showWelcome {
-                WelcomeScreen(palette: bridge.palette,
-                              onSignIn: { signingIn = true; bridge.startSignIn() },
+                WelcomeScreen(onSignIn: { signingIn = true; bridge.startSignIn() },
                               onDemo: { useDemo = true })
                     .transition(.opacity)
             }
@@ -100,7 +101,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text(signingIn ? "Sign in with Google" : "YouTube Music")
-                    .font(.headline).foregroundStyle(.white)
+                    .font(VenusType.text(17, strong: true)).foregroundStyle(.white)
                 Spacer()
                 if signingIn {
                     // Back to the welcome screen (the page returns to YouTube Music, still signed out).
